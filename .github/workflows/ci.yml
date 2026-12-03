@@ -1,9 +1,11 @@
-name: CI/ Build & Release
+name: CI / Build & Release
 
 on:
   push:
     branches:
       - master
+      - main
+  workflow_dispatch:
 
 jobs:
   build-and-release:
@@ -37,30 +39,23 @@ jobs:
       - name: Get project version
         id: get_version
         run: |
-          VERSION=$(grep '^version=' gradle.properties | cut -d '=' -f2)
+          VERSION=$(grep '^version=' gradle.properties | cut -d '=' -f2 | tr -d '[:space:]')
           echo "VERSION=$VERSION" >> $GITHUB_OUTPUT
+          echo "Detected version: $VERSION"
 
       - name: Build (run tests and create fat JAR)
         run: ./gradlew --no-daemon clean build
 
-      - name: Create GitHub Release
-        id: create_release
-        uses: actions/create-release@v1
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - name: List built artifacts
+        run: ls -la build/libs/
+
+      - name: Create or update GitHub Release
+        uses: softprops/action-gh-release@v3
         with:
           tag_name: v${{ steps.get_version.outputs.VERSION }}
-          release_name: Release v${{ steps.get_version.outputs.VERSION }}
+          name: Release v${{ steps.get_version.outputs.VERSION }}
           body: Automated release for version ${{ steps.get_version.outputs.VERSION }}
-          draft: false
-          prerelease: false
-
-      - name: Upload artifact to Release
-        uses: actions/upload-release-asset@v1
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        with:
-          upload_url: ${{ steps.create_release.outputs.upload_url }}
-          asset_path: build/libs/todo-app-${{ steps.get_version.outputs.VERSION }}.jar
-          asset_name: todo-app-${{ steps.get_version.outputs.VERSION }}.jar
-          asset_content_type: application/java-archive
+          target_commitish: ${{ github.sha }}
+          files: build/libs/todo-app-${{ steps.get_version.outputs.VERSION }}.jar
+          fail_on_unmatched_files: true
+          overwrite_files: true
