@@ -1,4 +1,4 @@
-package org.example;
+import org.example.TodoList;
 
 import org.junit.jupiter.api.Test;
 
